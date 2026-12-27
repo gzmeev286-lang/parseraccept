@@ -19,14 +19,19 @@ client = TelegramClient('lot_monitor_session', API_ID, API_HASH)
 notifier = Bot(BOT_TOKEN)
 seen_ids = set()
 
+def has_claim_button(message):
+    for row in (message.buttons or []):
+        for button in row:
+            if 'занять лот' in (getattr(button, 'text', '') or '').casefold():
+                return True
+    return 'занять лот' in (message.message or '').casefold()
+
 def parse_lot(text):
-    if not text or 'Занять лот' not in text:
+    if not text:
         return None
     result = []
     for line in (x.strip() for x in text.splitlines()):
-        if not line:
-            continue
-        if line.startswith('🔒'):  # Не пересылаем имя/юзернейм занявшего лот
+        if not line or line.startswith('🔒'):
             continue
         if line.startswith(('🎁', '🎨', '📊', '🏆', '🌐')):
             result.append(line)
@@ -50,6 +55,8 @@ async def main():
     async def on_new_lot(event):
         key = (event.chat_id, event.id)
         if key in seen_ids:
+            return
+        if not has_claim_button(event.message):
             return
         card = parse_lot(event.raw_text or '')
         if not card:
